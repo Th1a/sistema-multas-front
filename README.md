@@ -1,121 +1,86 @@
-# Sistema de Controle de Processos de Multas
+# Sistema de Controle de Processos de Multas — Front-end
 
-Sistema web completo para gestão e acompanhamento de processos de multas de trânsito, desenvolvido para facilitar o trabalho em equipe e centralizar o controle de documentos que antes era feito de forma manual.
+Interface web para o [Sistema de Controle de Processos de Multas](https://github.com/Th1a/sistema-multas), desenvolvida em HTML, CSS e JavaScript puro, consumindo a API REST do back-end.
 
 🔗 **Aplicação em produção:** https://gerenciador-de-multas.netlify.app
-🔗 **API (back-end):** https://sistema-multas-production.up.railway.app
+🔗 **Repositório do back-end:** https://github.com/Th1a/sistema-multas
 
 ---
 
 ## 📌 Sobre o projeto
 
-O sistema nasceu de uma necessidade real do dia a dia: o controle de processos de multas de trânsito (envio a órgãos autuadores, acompanhamento de defesa, recursos e arquivamento) era feito manualmente, sem visibilidade compartilhada entre a equipe.
-
-Este projeto digitaliza esse fluxo, permitindo que a equipe:
-- Cadastre novos processos de multa
-- Acompanhe o status de cada processo (aguardando apuração, defesa prévia, recurso, deferido/indeferido, etc.)
-- Edite e atualize informações de um processo existente
-- Organize processos em "caixas" de arquivamento, com vinculação automática baseada no identificador
-- Consulte e exclua processos quando necessário
+Este é o front-end do sistema de controle de multas, criado para permitir que a equipe cadastre, acompanhe e gerencie processos de multa de forma colaborativa, através de uma interface web simples e direta, sem necessidade de conhecimento técnico para uso no dia a dia.
 
 ## 🚀 Tecnologias utilizadas
 
-**Back-end**
-- Java 21
-- Spring Boot (Spring Web, Spring Data JPA)
-- MySQL
-- Hibernate
-
-**Front-end**
 - HTML5
 - CSS3
-- JavaScript (vanilla)
+- JavaScript (vanilla, sem frameworks)
+- Consumo de API REST via `fetch()`
 
-**Infraestrutura / Deploy**
-- Railway (back-end + banco de dados MySQL)
-- Netlify (front-end)
-- Git / GitHub
-
-## 🏗️ Arquitetura
-
-O back-end segue o padrão em camadas:
+## 🏗️ Estrutura do projeto
 
 ```
-Controller → Service → Repository → Banco de Dados
+interfaceDocumentos/
+├── CSS/          → estilos das páginas
+├── HTML/         → páginas da aplicação (index, adicionar, editar, etc.)
+├── JS/           → lógica de cada página e configuração da API
+│   └── config.js → define a URL da API consumida pelo front-end
+└── _redirects    → configuração de rotas para o deploy no Netlify
 ```
 
-- **Controller**: recebe as requisições HTTP e retorna as respostas da API REST
-- **Service**: concentra as regras de negócio (ex: vinculação automática de processos a caixas de arquivamento)
-- **Repository**: interface Spring Data JPA responsável pelo acesso ao banco de dados
+## 📋 Páginas e funcionalidades
 
-## 📋 Funcionalidades
+| Página | Funcionalidade |
+|---|---|
+| `Adicionar` | Cadastro de novo processo de multa |
+| `Editar` | Busca, edição e exclusão de um processo existente |
+| `AdicionarCaixa` | Cadastro de nova caixa de arquivamento |
+| `ExcluirCaixa` | Exclusão de uma caixa de arquivamento |
+| `IdentificarCaixa` | Consulta de uma caixa pelo nome |
+| `Localizar` | Consulta de um processo pelo identificador |
 
-- [x] Cadastro de processos de multa
-- [x] Busca de processo por identificador
-- [x] Edição de processo (local, observação, status)
-- [x] Exclusão de processo
-- [x] Cadastro e exclusão de caixas de arquivamento
-- [x] Vinculação automática de processo à caixa correta, com base em faixas numéricas do identificador
-- [x] Listagem de status disponíveis para o processo
+## 🔌 Integração com a API
 
-## 🔌 Principais endpoints da API
+Todas as páginas consomem a API REST do back-end através da variável `API`, definida centralmente em `JS/config.js`:
 
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| `POST` | `/multas` | Cria um novo processo de multa |
-| `GET` | `/multas` | Lista todos os processos |
-| `GET` | `/multas/{identificador}` | Busca um processo específico |
-| `PATCH` | `/multas/{identificador}` | Atualiza um processo existente |
-| `DELETE` | `/multas/{identificador}` | Exclui um processo |
-| `PATCH` | `/multas/{identificador}/caixa/{nomeCaixa}` | Arquiva um processo em uma caixa |
-| `GET` | `/status-processo` | Lista os status disponíveis |
-| `POST` | `/caixas` | Cria uma nova caixa de arquivamento |
-| `DELETE` | `/caixas/{nome}` | Exclui uma caixa |
+```javascript
+const API = 'https://sistema-multas-production.up.railway.app';
+```
+
+Para trocar o ambiente (produção ↔ local), basta alterar esse único arquivo — nenhuma outra página precisa ser modificada.
 
 ## ⚙️ Como rodar o projeto localmente
 
 ### Pré-requisitos
-- Java 21+
-- Maven
-- MySQL rodando localmente
+- Um navegador
+- Extensão tipo **Live Server** (recomendado, para simular um servidor local) ou qualquer servidor HTTP simples
 
-### Back-end
-```bash
-git clone https://github.com/Th1a/sistema-multas.git
-cd sistema-multas
-```
+### Passos
 
-Configure o `src/main/resources/application.properties` com os dados do seu banco local:
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/controledemulta
-spring.datasource.username=root
-spring.datasource.password=
-```
-
-Rode a aplicação:
-```bash
-./mvnw spring-boot:run
-```
-
-A API sobe em `http://localhost:8080`.
-
-### Front-end
 ```bash
 git clone https://github.com/Th1a/sistema-multas-front.git
 ```
 
-Abra o `index.html` com uma extensão tipo Live Server, e ajuste o `config.js` para apontar para `http://localhost:8080`.
+Ajuste o `JS/config.js` para apontar para o back-end local:
+```javascript
+const API = 'http://localhost:8080';
+```
+
+Abra `HTML/index.html` com o Live Server (ou equivalente).
+
+> ⚠️ O back-end ([sistema-multas](https://github.com/Th1a/sistema-multas)) precisa estar rodando (local ou em produção) e com CORS liberado para o endereço de onde o front-end está sendo servido.
+
+## 🌐 Deploy
+
+A aplicação é publicada no **Netlify**, com deploy automático a cada `push` na branch `master`. O arquivo `_redirects` garante que a rota raiz (`/`) direcione corretamente para `HTML/index.html`, mantendo `CSS/` e `JS/` publicados junto.
 
 ## 🛣️ Próximos passos
 
-Este projeto está em evolução ativa. Melhorias planejadas:
-
-- [ ] Autenticação e controle de acesso
-- [ ] Validação de dados de entrada (Bean Validation)
-- [ ] Tratamento de exceções centralizado (respostas de erro mais claras)
-- [ ] Testes automatizados (JUnit + Mockito)
-- [ ] Documentação da API com Swagger/OpenAPI
-- [ ] Log de auditoria (quem alterou o quê)
+- [ ] Autenticação de usuário antes do acesso às funcionalidades
+- [ ] Validação de formulários no front-end (antes do envio à API)
+- [ ] Feedback visual mais completo em caso de erro da API
+- [ ] Responsividade para uso em dispositivos móveis
 
 ## 👤 Autor
 
