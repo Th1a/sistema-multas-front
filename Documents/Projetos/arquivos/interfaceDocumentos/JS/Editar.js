@@ -47,16 +47,11 @@ function localizar() {
     })
     .then(multa => {
       processoAtualId = multa.identificador || id;
-
-      // Exibe o card de edição
       formCard.classList.add('visible');
 
-      // Preenche os inputs com .value (em vez de .textContent)
       document.getElementById('localAtual').value = multa.localAtual || '';
       document.getElementById('localAnterior').value = multa.localAnterior || '';
       document.getElementById('observacao').value = multa.observacao || '';
-      
-      // Mantém "-- Manter status atual --" selecionado por padrão (ou selecione o ID se preferir)
       document.getElementById('statusProcesso').value = '';
 
       mostrarStatus('statusBusca', 'Processo localizado!', 'sucesso');
@@ -88,11 +83,11 @@ function salvar() {
 
   const statusSelecionado = document.getElementById('statusProcesso').value;
   if (statusSelecionado) {
-    dados.statusProcessoId = Number(statusSelecionado); // ajuste o nome do campo conforme sua API espera
+    dados.statusProcessoId = Number(statusSelecionado);
   }
 
   fetch(`${API}/multas/${encodeURIComponent(processoAtualId)}`, {
-    method: 'PUT', // ou 'PATCH', conforme configurado no seu backend
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dados)
   })
