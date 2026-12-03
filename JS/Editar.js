@@ -1,24 +1,29 @@
-let identificadorAtual = '';
+let buscando = false;
 
-
-fetch(`${API}/status-processo`)
-  .then(res => res.json())
-  .then(lista => {
-    const sel = document.getElementById('statusProcesso');
-    sel.innerHTML = '';
-    lista.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = s.identificador;
-      sel.appendChild(opt);
-      
-    });
-  })
-  .catch(() => console.log('Não foi possível carregar os status'));
+// Chama "acao" quando apertar Enter no campo (em textarea, só com Ctrl+Enter)
+function aoApertarEnter(id, acao) {
+  const campo = document.getElementById(id);
+  if (!campo) return;
+  campo.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.repeat) return;
+    if (campo.tagName === 'TEXTAREA' && !e.ctrlKey) return;
+    e.preventDefault();
+    acao();
+  });
+}
 
 function localizar() {
-  const id = document.getElementById('identificador').value.trim().toUpperCase();
-  if (!id) return mostrarStatus('statusBusca', 'Informe o identificador!', 'erro');
+  if (buscando) return; // ignora Enter enquanto a busca anterior não terminou
+
+  const campo = document.getElementById('identificador');
+  const id = campo.value.trim();
+  if (!id) {
+    mostrarStatus('Informe o identificador!', 'erro');
+    campo.focus();
+    return;
+  }
+
+  buscando = true;
 
   fetch(`${API}/multas/${id}`)
     .then(res => {
@@ -26,64 +31,35 @@ function localizar() {
       return res.json();
     })
     .then(multa => {
-      identificadorAtual = multa.identificador;
-      document.getElementById('formCard').classList.add('visible');
-      document.getElementById('localAtual').value = multa.localAtual || '';
-      document.getElementById('localAnterior').value = multa.localAnterior || '';
-      document.getElementById('observacao').value = multa.observacao || '';
-      if (multa.statusProcesso) {
-        document.getElementById('statusProcesso').value = multa.statusProcesso.id;
-      }
+      document.getElementById('resultado').classList.add('visible');
+      document.getElementById('r-identificador').textContent = multa.identificador || '—';
+      document.getElementById('r-localAtual').textContent = multa.localAtual || '—';
+      document.getElementById('r-localAnterior').textContent = multa.localAnterior || '—';
+      document.getElementById('r-observacao').textContent = multa.observacao || '—';
+      document.getElementById('r-caixa').textContent = multa.caixa ? multa.caixa.nome : 'Sem caixa';
+      document.getElementById('r-status').textContent = multa.statusProcesso ? multa.statusProcesso.identificador : '—';
+      document.getElementById('r-data').textContent = multa.dataAtualizacao ? new Date(multa.dataAtualizacao).toLocaleString('pt-BR') : '—';
     })
-    .catch(() => mostrarStatus('statusBusca', 'Processo não encontrado.', 'erro'));
-}
-
-function salvar() {
-  const body = {};
-  const localAtual = document.getElementById('localAtual').value.trim();
-  const localAnterior = document.getElementById('localAnterior').value.trim();
-  const observacao = document.getElementById('observacao').value.trim();
-  const statusProcesso = document.getElementById('statusProcesso').value;
-
-  if (localAtual) body.localAtual = localAtual;
-  if (localAnterior) body.localAnterior = localAnterior;
-  if (observacao) body.observacao = observacao;
-  if (statusProcesso) body.statusProcesso = parseInt(statusProcesso);
-
-  fetch(`${API}/multas/${identificadorAtual}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  })
-  .then(res => {
-    if (!res.ok) throw new Error();
-    mostrarStatus('statusForm', 'Alterações salvas com sucesso!', 'sucesso');
-    
-    document.getElementById("identificador").value = "";
-    document.getElementById("localAtual").value = "";
-    document.getElementById("localAnterior").value = "";
-    document.getElementById("observacao").value = "";
-    document.getElementById("statusProcesso").value = "";
-  })
-  .catch(() => mostrarStatus('statusForm', 'Erro ao salvar alterações.', 'erro'));
-}
-
-function excluir() {
-  if (!confirm(`Deseja excluir o processo ${identificadorAtual}? Esta ação não pode ser desfeita.`)) return;
-
-  fetch(`${API}/multas/${identificadorAtual}`, { method: 'DELETE' })
-    .then(res => {
-      if (!res.ok) throw new Error();
-      mostrarStatus('statusForm', 'Processo excluído com sucesso!', 'sucesso');
-      document.getElementById('formCard').classList.remove('visible');
-      document.getElementById('identificador').value = '';
-      setTimeout(() => window.location.href = 'index.html', 1500);
+    .catch(() => {
+      // esconde o resultado anterior pra não confundir com os dados de outra multa
+      document.getElementById('resultado').classList.remove('visible');
+      mostrarStatus('Processo não encontrado.', 'erro');
     })
-    .catch(() => mostrarStatus('statusForm', 'Erro ao excluir processo.', 'erro'));
+    .finally(() => {
+      buscando = false;
+      campo.focus();
+      campo.select(); // já deixa o texto selecionado: é só digitar o próximo
+    });
 }
 
-function mostrarStatus(elId, msg, tipo) {
-  const el = document.getElementById(elId);
+document.addEventListener('DOMContentLoaded', () => {
+  aoApertarEnter('identificador', localizar);
+  const campo = document.getElementById('identificador');
+  if (campo) campo.focus();
+});
+
+function mostrarStatus(msg, tipo) {
+  const el = document.getElementById('statusMsg');
   el.textContent = msg;
   el.className = 'status-msg ' + tipo;
   setTimeout(() => el.className = 'status-msg', 4000);
