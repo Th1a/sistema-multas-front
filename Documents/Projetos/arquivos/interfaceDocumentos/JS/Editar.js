@@ -1,90 +1,131 @@
-const API = 'http://localhost:8080';
+let buscando = false;
+let processoAtualId = null;
 
-let identificadorAtual = '';
+function aoApertarEnter(id, acao) {
+  const campo = document.getElementById(id);
+  if (!campo) return;
+  campo.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.repeat) return;
+    if (campo.tagName === 'TEXTAREA' && !e.ctrlKey) return;
+    e.preventDefault();
+    acao();
+  });
+}
 
-// Carrega os status disponíveis
-fetch(`${API}/status-processo`)
-  .then(res => res.json())
-  .then(lista => {
-    const sel = document.getElementById('statusProcesso');
-    lista.forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = s.identificador;
-      sel.appendChild(opt);
-    });
-  })
-  .catch(() => console.log('Não foi possível carregar os status'));
+function mostrarStatus(elementId, msg, tipo) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'status-msg ' + tipo;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => {
+    el.className = 'status-msg';
+  }, 4000);
+}
 
 function localizar() {
-  const id = document.getElementById('identificador').value.trim().toUpperCase();
-  if (!id) return mostrarStatus('statusBusca', 'Informe o identificador!', 'erro');
+  if (buscando) return;
 
-  fetch(`${API}/multas/${id}`)
+  const campo = document.getElementById('identificador');
+  const formCard = document.getElementById('formCard');
+  const id = campo.value.trim();
+
+  if (!id) {
+    mostrarStatus('statusBusca', 'Informe o identificador!', 'erro');
+    campo.focus();
+    return;
+  }
+
+  buscando = true;
+  campo.disabled = true;
+
+  fetch(`${API}/multas/${encodeURIComponent(id)}`)
     .then(res => {
-      if (!res.ok) throw new Error();
+      if (res.status === 404) throw new Error('Processo não encontrado.');
+      if (!res.ok) throw new Error('Erro ao consultar o servidor.');
       return res.json();
     })
     .then(multa => {
-      identificadorAtual = multa.identificador;
-      document.getElementById('formCard').classList.add('visible');
+      processoAtualId = multa.identificador || id;
+
+      // Exibe o card de edição
+      formCard.classList.add('visible');
+
+      // Preenche os inputs com .value (em vez de .textContent)
       document.getElementById('localAtual').value = multa.localAtual || '';
       document.getElementById('localAnterior').value = multa.localAnterior || '';
       document.getElementById('observacao').value = multa.observacao || '';
-      if (multa.statusProcesso) {
-        document.getElementById('statusProcesso').value = multa.statusProcesso.id;
-      }
+      
+      // Mantém "-- Manter status atual --" selecionado por padrão (ou selecione o ID se preferir)
+      document.getElementById('statusProcesso').value = '';
+
+      mostrarStatus('statusBusca', 'Processo localizado!', 'sucesso');
     })
-    .catch(() => mostrarStatus('statusBusca', 'Processo não encontrado.', 'erro'));
+    .catch(err => {
+      processoAtualId = null;
+      formCard.classList.remove('visible');
+      mostrarStatus('statusBusca', err.message || 'Falha ao buscar processo.', 'erro');
+    })
+    .finally(() => {
+      buscando = false;
+      campo.disabled = false;
+      campo.focus();
+      campo.select();
+    });
 }
 
 function salvar() {
-  const body = {};
-  const localAtual = document.getElementById('localAtual').value.trim();
-  const localAnterior = document.getElementById('localAnterior').value.trim();
-  const observacao = document.getElementById('observacao').value.trim();
-  const statusProcesso = document.getElementById('statusProcesso').value;
+  if (!processoAtualId) {
+    mostrarStatus('statusForm', 'Localize um processo antes de salvar.', 'erro');
+    return;
+  }
 
-  if (localAtual) body.localAtual = localAtual;
-  if (localAnterior) body.localAnterior = localAnterior;
-  if (observacao) body.observacao = observacao;
-  if (statusProcesso) body.statusProcesso = parseInt(statusProcesso);
+  const dados = {
+    localAtual: document.getElementById('localAtual').value.trim(),
+    localAnterior: document.getElementById('localAnterior').value.trim(),
+    observacao: document.getElementById('observacao').value.trim()
+  };
 
-  fetch(`${API}/multas/${identificadorAtual}`, {
-    method: 'PATCH',
+  const statusSelecionado = document.getElementById('statusProcesso').value;
+  if (statusSelecionado) {
+    dados.statusProcessoId = Number(statusSelecionado); // ajuste o nome do campo conforme sua API espera
+  }
+
+  fetch(`${API}/multas/${encodeURIComponent(processoAtualId)}`, {
+    method: 'PUT', // ou 'PATCH', conforme configurado no seu backend
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(dados)
   })
-  .then(res => {
-    if (!res.ok) throw new Error();
-    mostrarStatus('statusForm', 'Alterações salvas com sucesso!', 'sucesso');
-    
-    document.getElementById("identificador").value = "";
-    document.getElementById("localAtual").value = "";
-    document.getElementById("localAnterior").value = "";
-    document.getElementById("observacao").value = "";
-    document.getElementById("statusProcesso").value = "";
-  })
-  .catch(() => mostrarStatus('statusForm', 'Erro ao salvar alterações.', 'erro'));
+    .then(res => {
+      if (!res.ok) throw new Error('Erro ao salvar alterações.');
+      mostrarStatus('statusForm', 'Alterações salvas com sucesso!', 'sucesso');
+    })
+    .catch(err => {
+      mostrarStatus('statusForm', err.message, 'erro');
+    });
 }
 
 function excluir() {
-  if (!confirm(`Deseja excluir o processo ${identificadorAtual}? Esta ação não pode ser desfeita.`)) return;
+  if (!processoAtualId) return;
+  if (!confirm(`Tem certeza que deseja excluir o processo ${processoAtualId}?`)) return;
 
-  fetch(`${API}/multas/${identificadorAtual}`, { method: 'DELETE' })
+  fetch(`${API}/multas/${encodeURIComponent(processoAtualId)}`, {
+    method: 'DELETE'
+  })
     .then(res => {
-      if (!res.ok) throw new Error();
-      mostrarStatus('statusForm', 'Processo excluído com sucesso!', 'sucesso');
+      if (!res.ok) throw new Error('Erro ao excluir o processo.');
       document.getElementById('formCard').classList.remove('visible');
       document.getElementById('identificador').value = '';
-      setTimeout(() => window.location.href = 'index.html', 1500);
+      processoAtualId = null;
+      mostrarStatus('statusBusca', 'Processo excluído com sucesso.', 'sucesso');
     })
-    .catch(() => mostrarStatus('statusForm', 'Erro ao excluir processo.', 'erro'));
+    .catch(err => {
+      mostrarStatus('statusForm', err.message, 'erro');
+    });
 }
 
-function mostrarStatus(elId, msg, tipo) {
-  const el = document.getElementById(elId);
-  el.textContent = msg;
-  el.className = 'status-msg ' + tipo;
-  setTimeout(() => el.className = 'status-msg', 4000);
-}
+document.addEventListener('DOMContentLoaded', () => {
+  aoApertarEnter('identificador', localizar);
+  const campo = document.getElementById('identificador');
+  if (campo) campo.focus();
+});
